@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Üç Taş - Bilgisayara Karşı</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    text-align: center;
+    padding: 20px;
+    color: #243b64;
+}
+h1 { margin-bottom: 8px; }
+.panel {
+    background: white;
+    padding: 15px;
+    border-radius: 14px;
+    max-width: 420px;
+    margin: 15px auto;
+    box-shadow: 0 3px 12px #0001;
+}
+#bilgi { font-size: 19px; font-weight: bold; min-height: 28px; margin-top: 15px; }
+.tahta {
+    width: min(90vw, 360px);
+    aspect-ratio: 1;
+    position: relative;
+    margin: 20px auto;
+    background: white;
+    border: 4px solid #243b64;
+    border-radius: 12px;
+}
+.cizgi { position: absolute; background: #243b64; }
+.yatay { height: 4px; width: 100%; left: 0; }
+.dikey { width: 4px; height: 100%; top: 0; }
+.nokta {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #dce3ed;
+    border: 3px solid #243b64;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    z-index: 2;
+}
+.kirmizi { background: #e74c3c !important; }
+.mavi { background: #3498db !important; }
+.secili { outline: 5px solid orange; }
+button, select {
+    padding: 11px 17px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 16px;
+    margin: 5px;
+}
+button { background: #243b64; color: white; cursor: pointer; }
+button:hover { background: #42649d; }
+select { background: #e5ebf5; color: #243b64; }
+.aciklama { color: #555; line-height: 1.6; }
+</style>
+</head>
+<body>
+<h1>🎮 ÜÇ TAŞ OYUNU</h1>
+<p>Bilgisayara karşı oyna!</p>
+
+<div class="panel">
+    <label for="seviye"><b>Bilgisayar seviyesi:</b></label>
+    <select id="seviye">
+        <option value="kolay">Kolay</option>
+    </select>
+    <div id="bilgi">🔴 Sen başlıyorsun! Taşını yerleştir.</div>
+</div>
+
+<div class="tahta" id="tahta">
+    <div class="cizgi yatay" style="top:16.66%"></div>
+    <div class="cizgi yatay" style="top:50%"></div>
+    <div class="cizgi yatay" style="top:83.33%"></div>
+    <div class="cizgi dikey" style="left:16.66%"></div>
+    <div class="cizgi dikey" style="left:50%"></div>
+    <div class="cizgi dikey" style="left:83.33%"></div>
+</div>
+
+<div><button onclick="yenidenBaslat()">🔄 Yeni Oyun</button></div>
+
+<div class="panel aciklama">
+    <b>Nasıl oynanır?</b><br>
+    Önce üç taşını tahtaya yerleştir.<br>
+    Sonra taşlarını boş ve bağlantılı noktalara taşı.<br>
+    Üç taşını aynı çizgiye getirmeye çalış!<br>
+    🔴 Sen &nbsp;&nbsp; 🔵 Bilgisayar
+</div>
+
+<script>
+const tahta = document.getElementById("tahta");
+const bilgi = document.getElementById("bilgi");
+
+const konumlar = [
+ [16.66,16.66],[50,16.66],[83.33,16.66],
+ [16.66,50],[50,50],[83.33,50],
+ [16.66,83.33],[50,83.33],[83.33,83.33]
+];
+
+const kazanma = [
+ [0,1,2],[3,4,5],[6,7,8],
+ [0,3,6],[1,4,7],[2,5,8],
+ [0,4,8],[2,4,6]
+];
+
+const komsular = [
+ [1,3,4],[0,2,4],[1,4,5],
+ [0,4,6],[0,1,2,3,5,6,7,8],
+ [2,4,8],[3,4,7],[4,6,8],[4,5,7]
+];
+
+let hucreler = Array(9).fill(null);
+let yerlestirilen = {kirmizi:0, mavi:0};
+let oyuncu = "kirmizi";
+let secim = null;
+let bitti = false;
+let bilgisayarDusunuyor = false;
+
+function yerlesimTamam() {
+    return yerlestirilen.kirmizi === 3 && yerlestirilen.mavi === 3;
+}
+
+function ciz() {
+    document.querySelectorAll(".nokta").forEach(e => e.remove());
+    konumlar.forEach((konum, i) => {
+        const n = document.createElement("div");
+        n.className = "nokta";
+        if (hucreler[i]) n.classList.add(hucreler[i]);
+        if (secim === i) n.classList.add("secili");
+        n.style.left = konum[0] + "%";
+        n.style.top = konum[1] + "%";
+        n.onclick = () => insanHamle(i);
+        tahta.appendChild(n);
+    });
+}
+
+function kazanan(k) {
+    return kazanma.some(c =>
+        hucreler[c[0]] === k &&
+        hucreler[c[1]] === k &&
+        hucreler[c[2]] === k
+    );
+}
+
+function kontrol(k) {
+    if (kazanan(k)) {
+        bilgi.textContent = k === "kirmizi"
+            ? "🎉 Tebrikler! Kazandın!"
+            : "🤖 Bilgisayar kazandı!";
+        bitti = true;
+        secim = null;
+        ciz();
+        return true;
+    }
+    return false;
+}
+
+function insanHamle(i) {
+    if (bitti || oyuncu !== "kirmizi" || bilgisayarDusunuyor) return;
+
+    if (!yerlesimTamam()) {
+        if (hucreler[i]) return;
+        hucreler[i] = "kirmizi";
+        yerlestirilen.kirmizi++;
+        ciz();
+        if (kontrol("kirmizi")) return;
+        oyuncu = "mavi";
+        bilgi.textContent = "🤖 Bilgisayar düşünüyor...";
+        bilgisayarHamle();
+    } else {
+        if (secim === null) {
+            if (hucreler[i] === "kirmizi") {
+                secim = i;
+                bilgi.textContent = "Taşını taşıyacağın boş noktayı seç.";
+                ciz();
+            }
+        } else {
+            if (hucreler[i] === null && komsular[secim].includes(i)) {
+                hucreler[i] = "kirmizi";
+                hucreler[secim] = null;
+                secim = null;
+                ciz();
+                if (kontrol("kirmizi")) return;
+                oyuncu = "mavi";
+                bilgi.textContent = "🤖 Bilgisayar düşünüyor...";
+                bilgisayarHamle();
+            } else if (hucreler[i] === "kirmizi") {
+                secim = i;
+                ciz();
+            }
+        }
+    }
+}
+
+function rastgele(liste) {
+    return liste[Math.floor(Math.random() * liste.length)];
+}
+
+function bilgisayarHamle() {
+    if (bitti) return;
+    bilgisayarDusunuyor = true;
+
+    setTimeout(() => {
+        if (bitti) return;
+
+        if (!yerlesimTamam()) {
+            const bos = hucreler
+                .map((v, i) => v === null ? i : -1)
+                .filter(i => i !== -1);
+            const secilen = rastgele(bos);
+            hucreler[secilen] = "mavi";
+            yerlestirilen.mavi++;
+        } else {
+            const hamleler = [];
+            for (let i = 0; i < 9; i++) {
+                if (hucreler[i] === "mavi") {
+                    komsular[i].forEach(j => {
+                        if (hucreler[j] === null) hamleler.push([i, j]);
+                    });
+                }
+            }
+
+            if (hamleler.length === 0) {
+                bilgi.textContent = "🤝 Bilgisayarın yapabileceği hamle kalmadı!";
+                bitti = true;
+                bilgisayarDusunuyor = false;
+                return;
+            }
+
+            const hamle = rastgele(hamleler);
+            hucreler[hamle[1]] = "mavi";
+            hucreler[hamle[0]] = null;
+        }
+
+        ciz();
+        bilgisayarDusunuyor = false;
+        if (kontrol("mavi")) return;
+
+        oyuncu = "kirmizi";
+        bilgi.textContent = "🔴 Sıra sende! Hamleni yap.";
+    }, 650);
+}
+
+function yenidenBaslat() {
+    hucreler = Array(9).fill(null);
+    yerlestirilen = {kirmizi:0, mavi:0};
+    oyuncu = "kirmizi";
+    secim = null;
+    bitti = false;
+    bilgisayarDusunuyor = false;
+    bilgi.textContent = "🔴 Sen başlıyorsun! Taşını yerleştir.";
+    ciz();
+}
+
+ciz();
+</script>
+</body>
+</html>
